@@ -79,6 +79,31 @@ jobs:
               assert source.count(old) == 1, relative
               p.write_text(source.replace(old, new))
           PY
+      - name: Reuse library verification checksum for the temporary composite build
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          library = Path("android-library/gradle/verification-metadata.xml").read_text()
+          app_file = Path("android/gradle/verification-metadata.xml")
+          app = app_file.read_text()
+          opening = '<component group="androidx.collection" name="collection" version="1.0.0">'
+          assert library.count(opening) == app.count(opening) == 1
+          library_start = library.index(opening)
+          library_block = library[library_start:library.index("</component>", library_start)]
+          jar = re.search(r'         <artifact name="collection-1\.0\.0\.jar">[\s\S]*?</artifact>\n', library_block)
+          assert jar and 'value="9c8d117b5c2bc120a1cdfeb857e05b495b16c36013570372a708f7827e3ac9f9"' in jar.group(0)
+          app_start = app.index(opening)
+          app_end = app.index("</component>", app_start)
+          app_block = app[app_start:app_end]
+          pom_checksum = 'value="a7913a5275ad68e555d2612ebe8c14c367b153e14ca48a1872a64899020e54ef"'
+          assert pom_checksum in app_block and pom_checksum in library_block
+          assert 'collection-1.0.0.jar' not in app_block
+          needle = '         <artifact name="collection-1.0.0.pom">'
+          assert app_block.count(needle) == 1
+          app_block = app_block.replace(needle, jar.group(0) + needle)
+          app_file.write_text(app[:app_start] + app_block + app[app_end:])
+          PY
       - name: Enable documented local library composite build
         working-directory: android
         run: |
