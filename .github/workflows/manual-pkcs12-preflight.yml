@@ -19,15 +19,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: morhaviv/nextcloud-android-library-fork
-          ref: f1207b64c1fd28fc923bce7ac4d1b2dda27bfc12
+          ref: b88cc9f557643986d30042c7a9f3f70839fec9bf
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Apply Kotlin formatter and report the patch
+        run: |
+          ./gradlew :library:spotlessKotlinApply
+          echo 'BEGIN FORMAT PATCH'
+          git diff -- '*.kt'
+          echo 'END FORMAT PATCH'
       - name: Compile and run new unit tests
         run: ./gradlew :library:compileDebugKotlin :library:testDebugUnitTest --tests '*ManualClientCertificateMaterialTest'
+      - name: Compile instrumentation tests
+        run: ./gradlew :library:assembleDebugAndroidTest
       - name: Run project quality checks
         if: always()
         run: ./gradlew :library:detekt :library:spotlessKotlinCheck :library:lint --continue
@@ -45,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: morhaviv/nextcloud-android-library-fork
-          ref: f1207b64c1fd28fc923bce7ac4d1b2dda27bfc12
+          ref: b88cc9f557643986d30042c7a9f3f70839fec9bf
           path: android-library
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -53,6 +61,20 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Align AGP for the temporary composite build
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          app_catalog = Path("android/gradle/libs.versions.toml").read_text()
+          match = re.search(r'androidPluginVersion\s*=\s*"([^"]+)"', app_catalog)
+          assert match and match.group(1) == "9.5.3"
+          p = Path("android-library/library/build.gradle")
+          source = p.read_text()
+          old = "com.android.tools.build:gradle:9.5.1"
+          assert source.count(old) == 1
+          p.write_text(source.replace(old, "com.android.tools.build:gradle:" + match.group(1)))
+          PY
       - name: Enable documented local library composite build
         working-directory: android
         run: |
@@ -68,12 +90,25 @@ jobs:
           s = s.replace(old, '\n\n/*\nNeeded for local android common library', 1)
           p.write_text(s)
           PY
+      - name: Apply Kotlin formatter and report the patch
+        working-directory: android
+        run: |
+          ./gradlew :app:spotlessKotlinApply
+          echo 'BEGIN FORMAT PATCH'
+          git diff -- '*.kt'
+          echo 'END FORMAT PATCH'
       - name: Compile and run import reader tests
         working-directory: android
         run: ./gradlew :app:testGenericDebugUnitTest --tests '*Pkcs12ImportReaderTest'
       - name: Assemble Android build
         working-directory: android
         run: ./gradlew :app:assembleGenericDebug
+      - name: Upload debug APK for live-instance testing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: manual-pkcs12-debug
+          path: android/app/build/outputs/apk/generic/debug/*.apk
+          if-no-files-found: error
       - name: Run app quality checks
         if: always()
         working-directory: android
