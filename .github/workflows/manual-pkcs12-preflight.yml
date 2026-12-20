@@ -19,19 +19,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: morhaviv/nextcloud-android-library-fork
-          ref: b88cc9f557643986d30042c7a9f3f70839fec9bf
+          ref: af61b221fbd7088fd8bd044cf4ba2250ccf6d3d2
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - name: Apply Kotlin formatter and report the patch
-        run: |
-          ./gradlew :library:spotlessKotlinApply
-          echo 'BEGIN FORMAT PATCH'
-          git diff -- '*.kt'
-          echo 'END FORMAT PATCH'
       - name: Compile and run new unit tests
         run: ./gradlew :library:compileDebugKotlin :library:testDebugUnitTest --tests '*ManualClientCertificateMaterialTest'
       - name: Compile instrumentation tests
@@ -39,6 +33,14 @@ jobs:
       - name: Run project quality checks
         if: always()
         run: ./gradlew :library:detekt :library:spotlessKotlinCheck :library:lint --continue
+
+      - name: Report formatter corrections on failure
+        if: failure()
+        run: |
+          ./gradlew :library:spotlessKotlinApply
+          echo 'BEGIN FORMAT PATCH'
+          git diff -- '*.kt'
+          echo 'END FORMAT PATCH'
 
   app:
     runs-on: ubuntu-latest
@@ -53,7 +55,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: morhaviv/nextcloud-android-library-fork
-          ref: b88cc9f557643986d30042c7a9f3f70839fec9bf
+          ref: af61b221fbd7088fd8bd044cf4ba2250ccf6d3d2
           path: android-library
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -69,11 +71,13 @@ jobs:
           app_catalog = Path("android/gradle/libs.versions.toml").read_text()
           match = re.search(r'androidPluginVersion\s*=\s*"([^"]+)"', app_catalog)
           assert match and match.group(1) == "9.5.3"
-          p = Path("android-library/library/build.gradle")
-          source = p.read_text()
           old = "com.android.tools.build:gradle:9.5.1"
-          assert source.count(old) == 1
-          p.write_text(source.replace(old, "com.android.tools.build:gradle:" + match.group(1)))
+          new = "com.android.tools.build:gradle:" + match.group(1)
+          for relative in ("library/build.gradle", "sample_client/build.gradle"):
+              p = Path("android-library") / relative
+              source = p.read_text()
+              assert source.count(old) == 1, relative
+              p.write_text(source.replace(old, new))
           PY
       - name: Enable documented local library composite build
         working-directory: android
@@ -90,13 +94,6 @@ jobs:
           s = s.replace(old, '\n\n/*\nNeeded for local android common library', 1)
           p.write_text(s)
           PY
-      - name: Apply Kotlin formatter and report the patch
-        working-directory: android
-        run: |
-          ./gradlew :app:spotlessKotlinApply
-          echo 'BEGIN FORMAT PATCH'
-          git diff -- '*.kt'
-          echo 'END FORMAT PATCH'
       - name: Compile and run import reader tests
         working-directory: android
         run: ./gradlew :app:testGenericDebugUnitTest --tests '*Pkcs12ImportReaderTest'
@@ -113,3 +110,11 @@ jobs:
         if: always()
         working-directory: android
         run: ./gradlew :app:detekt :app:spotlessKotlinCheck :app:lintGenericDebug --continue
+      - name: Report formatter corrections on failure
+        if: failure()
+        working-directory: android
+        run: |
+          ./gradlew :app:spotlessKotlinApply
+          echo 'BEGIN FORMAT PATCH'
+          git diff -- '*.kt'
+          echo 'END FORMAT PATCH'
