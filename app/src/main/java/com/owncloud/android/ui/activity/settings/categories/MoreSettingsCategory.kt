@@ -22,6 +22,7 @@ import com.owncloud.android.lib.common.ExternalLinkType
 import com.owncloud.android.lib.common.utils.Log_OC
 import com.owncloud.android.ui.activity.ContactsPreferenceActivity
 import com.owncloud.android.ui.activity.settings.DavX5Launcher
+import com.owncloud.android.ui.activity.settings.ManualClientCertificateActivity
 import com.owncloud.android.ui.activity.settings.util.bindOrRemove
 import com.owncloud.android.ui.activity.settings.util.findThemedCategory
 import com.owncloud.android.ui.activity.settings.util.setOnClickAction
@@ -47,6 +48,10 @@ class MoreSettingsCategory(
         ) { launchDavX5Login() }
 
         setupBackupPreference()
+
+        fragment.findPreference<Preference>(CLIENT_CERTIFICATE_KEY)?.setOnClickAction {
+            activity.startActivity(Intent(activity, ManualClientCertificateActivity::class.java))
+        }
 
         category.bindOrRemove(fragment.findPreference<Preference>(HELP_KEY), isEnabled(R.bool.help_enabled)) {
             IntentUtil.startLinkIntent(activity, R.string.url_help)
@@ -139,6 +144,7 @@ class MoreSettingsCategory(
         private const val CATEGORY_KEY = "more"
         private const val CALENDAR_CONTACTS_KEY = "calendar_contacts"
         private const val BACKUP_KEY = "backup"
+        private const val CLIENT_CERTIFICATE_KEY = "manual_client_certificate"
         private const val HELP_KEY = "help"
         private const val RECOMMEND_KEY = "recommend"
         private const val LOGGER_KEY = "logger"
