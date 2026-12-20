@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: morhaviv/nextcloud-android-fork
-          ref: daf8948adf392a58a61cc21c063502cc3aaf5806
+          ref: 142164cb548a0447b2fdee2447db50f136f34622
           path: android
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
