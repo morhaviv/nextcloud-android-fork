@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Manual PKCS12 preflight
+
+on:
+  push:
+    branches:
+      - ci/manual-pkcs12-preflight-20261220
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: morhaviv/nextcloud-android-library-fork
+          ref: f1207b64c1fd28fc923bce7ac4d1b2dda27bfc12
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Compile and run new unit tests
+        run: ./gradlew :library:compileDebugKotlin :library:testDebugUnitTest --tests '*ManualClientCertificateMaterialTest'
+      - name: Run project quality checks
+        if: always()
+        run: ./gradlew :library:detekt :library:spotlessKotlinCheck :library:lint --continue
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: morhaviv/nextcloud-android-fork
+          ref: daf8948adf392a58a61cc21c063502cc3aaf5806
+          path: android
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: morhaviv/nextcloud-android-library-fork
+          ref: f1207b64c1fd28fc923bce7ac4d1b2dda27bfc12
+          path: android-library
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Enable documented local library composite build
+        working-directory: android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("settings.gradle.kts")
+          s = p.read_text()
+          old = '/*\nNeeded for local android library\n'
+          assert s.count(old) == 1
+          s = s.replace(old, '', 1)
+          old = '\n*/\n\n\n/*\nNeeded for local android common library'
+          assert s.count(old) == 1
+          s = s.replace(old, '\n\n/*\nNeeded for local android common library', 1)
+          p.write_text(s)
+          PY
+      - name: Compile and run import reader tests
+        working-directory: android
+        run: ./gradlew :app:testGenericDebugUnitTest --tests '*Pkcs12ImportReaderTest'
+      - name: Assemble Android build
+        working-directory: android
+        run: ./gradlew :app:assembleGenericDebug
+      - name: Run app quality checks
+        if: always()
+        working-directory: android
+        run: ./gradlew :app:detekt :app:spotlessKotlinCheck :app:lintGenericDebug --continue
