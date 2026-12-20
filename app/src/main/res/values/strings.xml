@@ -1661,7 +1661,7 @@
     <string name="run_two_way_sync">Run sync now</string>
     <string name="mtls_title">Client certificate</string>
     <string name="mtls_summary">Import a PKCS#12 certificate for this server</string>
-    <string name="mtls_description">A manually imported certificate will be used for connections to %1$s:%2$d only. The private key is encrypted in app storage.</string>
+    <string name="mtls_description">The private key is encrypted in app storage. A manually imported certificate will be used only for connections to %1$s:%2$d.</string>
     <string name="mtls_import">Import PKCS#12</string>
     <string name="mtls_password">PKCS#12 password</string>
     <string name="mtls_remove">Remove client certificate</string>
